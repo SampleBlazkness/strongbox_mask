@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- StrongBox Mask: the strongbox feature entry is removed on purpose; app_attest_key kept. -->
+<permissions>
+    <feature name="android.hardware.keystore.app_attest_key" />
+</permissions>

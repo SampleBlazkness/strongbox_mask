@@ -1,0 +1,44 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kmod:
+    name: kmod-${{ matrix.kmi }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kmi: android12-5.10, image: android12-5.10-20260828 }
+          - { kmi: android13-5.10, image: android13-5.10-20260828 }
+          - { kmi: android13-5.15, image: android13-5.15-20260828 }
+          - { kmi: android14-5.15, image: android14-5.15-20260828 }
+          - { kmi: android14-6.1,  image: android14-6.1-20260828 }
+          - { kmi: android15-6.6,  image: android15-6.6-20260828 }
+          - { kmi: android16-6.12, image: android16-6.12-20260828 }
+    container:
+      image: ghcr.io/ylarod/ddk-min:${{ matrix.image }}
+    env:
+      KMI: ${{ matrix.kmi }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          set -eu
+          make -C kmod strip KERNEL_SRC="/opt/ddk/kdir/${KMI}"
+          ls -l kmod/strongbox_mask_kmod.ko
+          file kmod/strongbox_mask_kmod.ko
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strongbox-kmod-${{ matrix.kmi }}
+          path: kmod/strongbox_mask_kmod.ko
+          if-no-files-found: error
