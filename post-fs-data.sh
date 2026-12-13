@@ -27,19 +27,9 @@ FLAGS=$STATE
 # run in their own namespace and still read the original file, so the path has
 # to disappear in the kernel. strongbox_mask_kmod answers ENOENT for the paths
 # listed in hide_paths.
-KO="$MODDIR/strongbox_mask_kmod.ko"
-if [ -e "$FLAGS/skip_kmod" ]; then
-    log "kmod: skipped by flag"
-elif [ -f "$KO" ]; then
-    HP=$(cat "$STATE/hide_paths" 2>/dev/null)
-    [ -n "$HP" ] || HP=/odm/etc/vintf/manifest/android.hardware.security.keymint-service.strongbox.xml
-    if [ -x /data/adb/ksud ]; then
-        /data/adb/ksud insmod "$KO" hide_paths="$HP" >>"$LOG" 2>&1
-    else
-        insmod "$KO" hide_paths="$HP" >>"$LOG" 2>&1
-    fi
-    log "kmod: insmod rc=$? paths=$HP"
-fi
+# The kernel module is loaded from service.sh (late_start). Loading it here
+# makes init, system_server and keystore2 hit ENOENT on the VINTF manifest
+# during their own startup probes and the boot never completes.
 
 
 # ---------------------------------------------------------------- permissions

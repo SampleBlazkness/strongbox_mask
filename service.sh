@@ -10,6 +10,27 @@ STATE=/data/adb/strongbox_mask
 LOG=$STATE/mask.log
 log() { echo "[$(date '+%F %T')] $*" >>"$LOG"; }
 
+FLAGS=$STATE
+
+# ---------------------------------------------------------------- kernel
+# Loaded here rather than in post-fs-data: hiding the VINTF manifest from
+# init/system_server/keystore2 while they are still starting makes their own
+# probes fail and the device bootloops. By late_start the boot no longer
+# depends on that file, and the hide applies to the detector apps.
+KO="$MODDIR/strongbox_mask_kmod.ko"
+if [ -e "$FLAGS/skip_kmod" ]; then
+    log "kmod: skipped by flag"
+elif [ -f "$KO" ]; then
+    HP=$(cat "$STATE/hide_paths" 2>/dev/null)
+    [ -n "$HP" ] || HP=/odm/etc/vintf/manifest/android.hardware.security.keymint-service.strongbox.xml
+    if [ -x /data/adb/ksud ]; then
+        /data/adb/ksud insmod "$KO" hide_paths="$HP" >>"$LOG" 2>&1
+    else
+        insmod "$KO" hide_paths="$HP" >>"$LOG" 2>&1
+    fi
+    log "kmod: insmod rc=$? paths=$HP"
+fi
+
 sleep 5
 
 DST=/odm/etc/permissions/android.hardware.hardware_keystore.jc-strongbox-keymint.nxp.xml
