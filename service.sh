@@ -12,6 +12,10 @@ log() { echo "[$(date '+%F %T')] $*" >>"$LOG"; }
 
 FLAGS=$STATE
 
+# Give system_server/keystore2 time to finish their own VINTF scan before the
+# path disappears; late_start alone can still overlap with it.
+sleep 15
+
 # ---------------------------------------------------------------- kernel
 # Loaded here rather than in post-fs-data: hiding the VINTF manifest from
 # init/system_server/keystore2 while they are still starting makes their own

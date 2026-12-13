@@ -1,6 +1,6 @@
 id=strongbox_mask
 name=StrongBox Mask
-version=v6.2
-versionCode=62
+version=v6.3
+versionCode=63
 author=Blazkness
 description=Hide StrongBox device-wide: kernel path filter for the VINTF strongbox manifest, PackageManager feature, OMK mask and the strongbox HAL.
