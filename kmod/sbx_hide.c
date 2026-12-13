@@ -14,6 +14,8 @@
 #include <linux/string.h>
 #include <linux/slab.h>
 #include <linux/version.h>
+#include <linux/cred.h>
+#include <linux/sched.h>
 
 #define SBX_MAX 8
 
@@ -30,6 +32,23 @@ static int nr_rules;
 static char *hide_paths = "";
 module_param(hide_paths, charp, 0444);
 MODULE_PARM_DESC(hide_paths, "Comma-separated absolute paths answered with ENOENT");
+
+/* Apps (uid >= 10000 by default) are the only callers that should see ENOENT.
+ * Hiding from init/system_server/keystore2 during boot makes them fail their
+ * VINTF probe and the device never reaches the launcher.
+ */
+static unsigned int uid_min = 10000;
+module_param(uid_min, uint, 0444);
+MODULE_PARM_DESC(uid_min, "Hide only from callers with uid >= this value (0 = everyone)");
+
+static bool caller_hidden_from(void)
+{
+	kuid_t uid = current_uid();
+
+	if (!uid_min)
+		return true;
+	return from_kuid(&init_user_ns, uid) >= uid_min;
+}
 
 static bool name_eq(const char *s, size_t len, const char *want)
 {
@@ -141,6 +160,8 @@ static int open_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 	struct file *file = (struct file *)regs_get_kernel_argument(regs, 0);
 
 	d->hide = false;
+	if (!caller_hidden_from())
+		return 0;
 	if (!nr_rules || !file || !file->f_path.dentry)
 		return 0;
 	d->hide = dentry_hidden(file->f_path.dentry);
@@ -176,6 +197,8 @@ static int statx_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 	struct filename *fn;
 
 	d->hide = false;
+	if (!caller_hidden_from())
+		return 0;
 	if (!nr_rules)
 		return 0;
 	fn = (struct filename *)regs_get_kernel_argument(regs, 1);
@@ -190,6 +213,8 @@ static int getattr_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 	struct path *path = (struct path *)regs_get_kernel_argument(regs, 0);
 
 	d->hide = false;
+	if (!caller_hidden_from())
+		return 0;
 	if (!nr_rules)
 		return 0;
 	if (path && path->dentry)
