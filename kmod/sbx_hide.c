@@ -17,7 +17,6 @@
 #include <linux/fs.h>
 #include <linux/dcache.h>
 #include <linux/path.h>
-#include <linux/mount.h>
 #include <linux/namei.h>
 #include <linux/seq_file.h>
 #include <linux/string.h>
@@ -256,19 +255,28 @@ struct mntview_data {
     bool hide;
 };
 
+static bool slice_contains(const char *hay, size_t hlen, const char *needle, size_t nlen)
+{
+    size_t i;
+
+    if (!nlen || hlen < nlen)
+        return false;
+    for (i = 0; i + nlen <= hlen; i++) {
+        if (!memcmp(hay + i, needle, nlen))
+            return true;
+    }
+    return false;
+}
+
 static int mntview_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 {
     struct mntview_data *d = (struct mntview_data *)ri->data;
     struct seq_file *m = (struct seq_file *)regs_get_kernel_argument(regs, 0);
-    struct vfsmount *mnt = (struct vfsmount *)regs_get_kernel_argument(regs, 1);
 
     d->m = m;
     d->saved = 0;
     d->hide = false;
-    if (!nr_mrules || !m || !mnt)
-        return 0;
-    /* mnt_mountpoint lives in struct mount, not in struct vfsmount. */
-    if (!dentry_match(real_mount(mnt)->mnt_mountpoint, mrules, nr_mrules))
+    if (!nr_mrules || !m)
         return 0;
     d->saved = m->count;
     d->hide = true;
@@ -278,9 +286,22 @@ static int mntview_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 static int mntview_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 {
     struct mntview_data *d = (struct mntview_data *)ri->data;
+    const char *line;
+    size_t len;
+    int i;
 
-    if (d->hide && d->m && d->m->count > d->saved)
+    if (!d->hide || !d->m || !d->m->buf || d->m->count <= d->saved)
+        return 0;
+    line = (const char *)d->m->buf + d->saved;
+    len = d->m->count - d->saved;
+    for (i = 0; i < nr_mrules; i++) {
+        if (!slice_contains(line, len, mrules[i].name, strlen(mrules[i].name)))
+            continue;
+        if (!slice_contains(line, len, mrules[i].full, strlen(mrules[i].full)))
+            continue;
         d->m->count = d->saved;
+        break;
+    }
     return 0;
 }
 
