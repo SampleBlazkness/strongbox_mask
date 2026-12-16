@@ -49,6 +49,28 @@ CLASSPATH=/data/local/tmp/p7.jar app_process /system/bin Probe7 10361
 
 四项之外还要确认 CE 存储没炸：`ls /data/user/0` 有内容、应用能正常启动。
 
+## 挂载隐藏（v6.4）
+两项都靠 `strongbox_mask_kmod` 完成，不依赖任何 zygisk 框架的命名空间清理：
+
+| 参数 | 作用 |
+|---|---|
+| `hide_paths` | 对列出的绝对路径，open()/stat() 一律返回 ENOENT（VINTF 清单） |
+| `mount_hide_paths` | 对列出的挂载点，从 `/proc/*/mountinfo` 和 `/proc/*/mounts` 的输出里整行删掉（kretprobe `show_mountinfo` / `show_vfsmnt`，返回时把 `seq_file->count` 回滚） |
+
+`service.sh` 默认传：
+
+```
+hide_paths       = /odm/etc/vintf/manifest/android.hardware.security.keymint-service.strongbox.xml
+mount_hide_paths = /odm/etc/permissions/android.hardware.hardware_keystore.jc-strongbox-keymint.nxp.xml,
+                   /odm/etc/vintf/manifest/android.hardware.security.keymint-service.strongbox.xml
+```
+
+可在 `/data/adb/strongbox_mask/mount_hide_paths` 写自定义列表覆盖。
+
+另外，被 bind 的两个暂存文件移到 `/data/misc/strongbox_mask/`（日志/ko/flag 仍在
+`/data/adb/strongbox_mask/`）。bind 挂载的 `root` 字段是源文件相对源文件系统根目录的路径，
+放在 `/data/adb` 下会让每行 mountinfo 都带 `/adb/...` —— 这本身就是泄露的根目录路径。
+
 ## 分阶段开关（排障用）
 
 在 `/data/adb/strongbox_mask/` 下放这些空文件即可关掉对应步骤，重启生效：

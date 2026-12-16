@@ -7,6 +7,7 @@
 
 MODDIR=${0%/*}
 STATE=/data/adb/strongbox_mask
+STAGE=/data/misc/strongbox_mask
 LOG=$STATE/mask.log
 log() { echo "[$(date '+%F %T')] $*" >>"$LOG"; }
 
@@ -27,12 +28,14 @@ if [ -e "$FLAGS/skip_kmod" ]; then
 elif [ -f "$KO" ]; then
     HP=$(cat "$STATE/hide_paths" 2>/dev/null)
     [ -n "$HP" ] || HP=/odm/etc/vintf/manifest/android.hardware.security.keymint-service.strongbox.xml
+    MP=$(cat "$STATE/mount_hide_paths" 2>/dev/null)
+    [ -n "$MP" ] || MP=/odm/etc/permissions/android.hardware.hardware_keystore.jc-strongbox-keymint.nxp.xml,/odm/etc/vintf/manifest/android.hardware.security.keymint-service.strongbox.xml
     if [ -x /data/adb/ksud ]; then
-        /data/adb/ksud insmod "$KO" hide_paths="$HP" >>"$LOG" 2>&1
+        /data/adb/ksud insmod "$KO" hide_paths="$HP" mount_hide_paths="$MP" >>"$LOG" 2>&1
     else
-        insmod "$KO" hide_paths="$HP" >>"$LOG" 2>&1
+        insmod "$KO" hide_paths="$HP" mount_hide_paths="$MP" >>"$LOG" 2>&1
     fi
-    log "kmod: insmod rc=$? paths=$HP"
+    log "kmod: insmod rc=$? paths=$HP mounts=$MP"
 fi
 
 sleep 5
@@ -41,7 +44,7 @@ DST=/odm/etc/permissions/android.hardware.hardware_keystore.jc-strongbox-keymint
 if [ -f "$DST" ]; then
     if grep -q "android.hardware.strongbox_keystore" "$DST" 2>/dev/null; then
         log "service: pm bind lost, re-applying"
-        SRC=$STATE/permissions.xml
+        SRC=$STAGE/permissions.xml
         want=$(ls -Z "$DST" 2>/dev/null | awk '{print $1}')
         [ -n "$want" ] && chcon "$want" "$SRC" 2>>"$LOG"
         mount --bind "$SRC" "$DST" 2>>"$LOG"

@@ -10,13 +10,17 @@
 # the boot: a failed step only means that particular check stays "true".
 
 MODDIR=${0%/*}
-STATE=/data/adb/strongbox_mask
+STATE=/data/adb/strongbox_mask      # log / ko / flags
+STAGE=/data/misc/strongbox_mask     # files that get bind-mounted
 LOG=$STATE/mask.log
-mkdir -p "$STATE" 2>/dev/null
+mkdir -p "$STATE" "$STAGE" 2>/dev/null
+# the staged copies used to live under /data/adb; a bind mount's root field
+# would show /adb/... to every reader of /proc/*/mountinfo
+rm -f "$STATE/permissions.xml" "$STATE/vintf-empty.xml" 2>/dev/null
 
 log() { echo "[$(date '+%F %T')] $*" >>"$LOG"; }
 
-SRC=$STATE/permissions.xml
+SRC=$STAGE/permissions.xml
 DST=/odm/etc/permissions/android.hardware.hardware_keystore.jc-strongbox-keymint.nxp.xml
 
 FLAGS=$STATE
@@ -70,7 +74,7 @@ fi
 # so leaving this file readable is what makes Duck report a contradiction.
 # Binding an empty device manifest over it removes the declaration while the
 # TEE fragment stays untouched. Device-wide, no per-app namespace.
-VSRC=$STATE/vintf-empty.xml
+VSRC=$STAGE/vintf-empty.xml
 VDST=/odm/etc/vintf/manifest/android.hardware.security.keymint-service.strongbox.xml
 if [ -e "$FLAGS/skip_vintf" ]; then
     log "vintf: skipped by flag"
